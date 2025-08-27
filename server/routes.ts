@@ -5,7 +5,9 @@ import {
   insertPinSchema, 
   insertVehicleSchema, 
   insertLoadTicketSchema,
-  authPinSchema 
+  authPinSchema,
+  adminAuthSchema,
+  insertAuditLogSchema
 } from "@shared/schema";
 import { 
   requireAuth, 
@@ -18,6 +20,7 @@ import {
 } from "./middleware/auth";
 import { initializeWebSocket, getWebSocketManager } from "./utils/websocket";
 import { format } from "date-fns";
+import * as XLSX from "xlsx";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   const httpServer = createServer(app);
@@ -26,6 +29,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
   initializeWebSocket(httpServer);
 
   // Authentication routes
+  app.post("/api/auth/admin", authLimiter, async (req, res) => {
+    try {
+      const { adminKey } = adminAuthSchema.parse(req.body);
+      
+      // Check admin key (hardcoded for security)
+      if (adminKey !== "ADMIN2024") {
+        await storage.createAuditLog({
+          action: "LOGIN",
+          role: "OBSERVER",
+          details: "Failed admin login attempt",
+          ipAddress: req.ip,
+          userAgent: req.get('User-Agent')
+        });
+        return res.status(401).json({ message: "Invalid admin key" });
+      }
+      
+      // Create observer admin session
+      const token = generateToken("admin", "OBSERVER");
+      
+      await storage.createAuditLog({
+        action: "LOGIN",
+        role: "OBSERVER",
+        details: "Admin login successful",
+        ipAddress: req.ip,
+        userAgent: req.get('User-Agent')
+      });
+      
+      res.json({ 
+        token, 
+        role: "OBSERVER",
+        user: { id: "admin", role: "OBSERVER" }
+      });
+    } catch (error: any) {
+      res.status(400).json({ message: error.message || "Invalid request" });
+    }
+  });
+
   app.post("/api/auth/pin", authLimiter, async (req, res) => {
     try {
       const { pin } = authPinSchema.parse(req.body);
@@ -45,6 +85,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       recordPinAttempt(pin, true);
       const token = generateToken(pinRecord.id, pinRecord.role);
+      
+      await storage.createAuditLog({
+        action: "LOGIN",
+        role: pinRecord.role,
+        details: `PIN login successful for ${pinRecord.role}`,
+        ipAddress: req.ip,
+        userAgent: req.get('User-Agent')
+      });
       
       res.json({ 
         token, 
@@ -75,6 +123,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const vehicleData = insertVehicleSchema.parse(req.body);
       const vehicle = await storage.createVehicle(vehicleData);
+      
+      await storage.createAuditLog({
+        action: "CREATE_VEHICLE",
+        role: req.user!.role,
+        details: `Created vehicle ${vehicle.plate} (${vehicle.driverName})`,
+        ipAddress: req.ip,
+        userAgent: req.get('User-Agent')
+      });
       
       // Notify all clients of new vehicle
       getWebSocketManager().notifyVehicleUpdated(vehicle);
@@ -122,6 +178,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         createdBy: req.user!.id
       });
       
+      await storage.createAuditLog({
+        action: "LOAD_VEHICLE",
+        role: req.user!.role,
+        details: `Vehicle loaded - Ticket ${ticket.id}`,
+        ipAddress: req.ip,
+        userAgent: req.get('User-Agent')
+      });
+      
       // Notify all clients of new load
       getWebSocketManager().notifyVehicleLoaded(ticketData.vehicleId, ticket.id);
       
@@ -135,6 +199,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { id } = req.params;
       const ticket = await storage.receiveLoadTicket(id);
+      
+      await storage.createAuditLog({
+        action: "RECEIVE_LOAD",
+        role: req.user!.role,
+        details: `Load received - Ticket ${ticket.id}`,
+        ipAddress: req.ip,
+        userAgent: req.get('User-Agent')
+      });
       
       // Notify all clients of received load
       getWebSocketManager().notifyVehicleReceived(ticket.vehicleId, ticket.id);
@@ -205,6 +277,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const pinData = insertPinSchema.parse(req.body);
       const pin = await storage.createPin(pinData);
       
+      await storage.createAuditLog({
+        action: "PIN_CREATED",
+        role: req.user!.role,
+        details: `Created new ${pin.role} PIN`,
+        ipAddress: req.ip,
+        userAgent: req.get('User-Agent')
+      });
+      
       // Notify observers of PIN update
       getWebSocketManager().notifyPinUpdated(pin.id);
       
@@ -234,6 +314,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const pin = await storage.updatePin(id, updates);
       
+      await storage.createAuditLog({
+        action: updates.isActive === false ? "PIN_DEACTIVATED" : "PIN_CREATED",
+        role: req.user!.role,
+        details: `Updated ${pin.role} PIN - ${updates.isActive === false ? 'deactivated' : 'modified'}`,
+        ipAddress: req.ip,
+        userAgent: req.get('User-Agent')
+      });
+      
       // Notify observers of PIN update
       getWebSocketManager().notifyPinUpdated(pin.id);
       
@@ -250,7 +338,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Export routes
   app.get("/api/export/history", requireAuth, requireRole("OBSERVER"), async (req: AuthRequest, res) => {
     try {
-      const { date_from, date_to, vehicle_id } = req.query;
+      const { date_from, date_to, vehicle_id, format: exportFormat = 'csv' } = req.query;
       
       let tickets;
       if (date_from && date_to) {
@@ -265,28 +353,82 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (vehicle_id) {
         tickets = tickets.filter(ticket => ticket.vehicleId === vehicle_id);
       }
+
+      await storage.createAuditLog({
+        action: "EXPORT_DATA",
+        role: req.user!.role,
+        details: `Exported ${tickets.length} records in ${exportFormat} format`,
+        ipAddress: req.ip,
+        userAgent: req.get('User-Agent')
+      });
       
-      // Generate CSV
-      const csvHeaders = "Plate,Driver,Loaded At,Received At,Duration (minutes)\n";
-      const csvRows = tickets.map(ticket => {
-        const loadedAt = format(new Date(ticket.loadedAt), "yyyy-MM-dd HH:mm");
-        const receivedAt = ticket.receivedAt 
-          ? format(new Date(ticket.receivedAt), "yyyy-MM-dd HH:mm")
-          : "";
-        const duration = ticket.receivedAt 
-          ? Math.round((new Date(ticket.receivedAt).getTime() - new Date(ticket.loadedAt).getTime()) / (1000 * 60))
-          : "";
+      if (exportFormat === 'excel' || exportFormat === 'xlsx') {
+        // Generate Excel file
+        const workbook = XLSX.utils.book_new();
+        const worksheetData = [
+          ["Plate", "Driver", "Loaded At", "Received At", "Duration (minutes)", "Status"]
+        ];
         
-        return `"${ticket.vehicle.plate}","${ticket.vehicle.driverName}","${loadedAt}","${receivedAt}","${duration}"`;
-      }).join("\n");
-      
-      const csv = csvHeaders + csvRows;
-      
-      res.setHeader("Content-Type", "text/csv");
-      res.setHeader("Content-Disposition", `attachment; filename="transport-history-${format(new Date(), "yyyy-MM-dd")}.csv"`);
-      res.send(csv);
+        tickets.forEach(ticket => {
+          const loadedAt = format(new Date(ticket.loadedAt), "yyyy-MM-dd HH:mm");
+          const receivedAt = ticket.receivedAt 
+            ? format(new Date(ticket.receivedAt), "yyyy-MM-dd HH:mm")
+            : "";
+          const duration = ticket.receivedAt 
+            ? Math.round((new Date(ticket.receivedAt).getTime() - new Date(ticket.loadedAt).getTime()) / (1000 * 60))
+            : "";
+          
+          worksheetData.push([
+            ticket.vehicle.plate,
+            ticket.vehicle.driverName,
+            loadedAt,
+            receivedAt,
+            duration.toString(),
+            ticket.status
+          ]);
+        });
+        
+        const worksheet = XLSX.utils.aoa_to_sheet(worksheetData);
+        XLSX.utils.book_append_sheet(workbook, worksheet, "Transport History");
+        
+        const buffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
+        
+        res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        res.setHeader("Content-Disposition", `attachment; filename="transport-history-${format(new Date(), "yyyy-MM-dd")}.xlsx"`);
+        res.send(buffer);
+      } else {
+        // Generate CSV
+        const csvHeaders = "Plate,Driver,Loaded At,Received At,Duration (minutes),Status\n";
+        const csvRows = tickets.map(ticket => {
+          const loadedAt = format(new Date(ticket.loadedAt), "yyyy-MM-dd HH:mm");
+          const receivedAt = ticket.receivedAt 
+            ? format(new Date(ticket.receivedAt), "yyyy-MM-dd HH:mm")
+            : "";
+          const duration = ticket.receivedAt 
+            ? Math.round((new Date(ticket.receivedAt).getTime() - new Date(ticket.loadedAt).getTime()) / (1000 * 60))
+            : "";
+          
+          return `"${ticket.vehicle.plate}","${ticket.vehicle.driverName}","${loadedAt}","${receivedAt}","${duration}","${ticket.status}"`;
+        }).join("\n");
+        
+        const csv = csvHeaders + csvRows;
+        
+        res.setHeader("Content-Type", "text/csv");
+        res.setHeader("Content-Disposition", `attachment; filename="transport-history-${format(new Date(), "yyyy-MM-dd")}.csv"`);
+        res.send(csv);
+      }
     } catch (error: any) {
       res.status(500).json({ message: error.message || "Failed to export data" });
+    }
+  });
+
+  // Audit log routes
+  app.get("/api/audit-logs", requireAuth, requireRole("OBSERVER"), async (req: AuthRequest, res) => {
+    try {
+      const auditLogs = await storage.getAuditLogs();
+      res.json(auditLogs);
+    } catch (error: any) {
+      res.status(500).json({ message: error.message || "Failed to fetch audit logs" });
     }
   });
 

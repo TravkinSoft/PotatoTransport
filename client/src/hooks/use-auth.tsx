@@ -12,6 +12,7 @@ interface AuthContextType {
   user: User | null;
   token: string | null;
   login: (pin: string) => Promise<void>;
+  loginAdmin: (adminKey: string) => Promise<void>;
   logout: () => void;
   isLoading: boolean;
 }
@@ -81,6 +82,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const loginAdmin = async (adminKey: string) => {
+    try {
+      setIsLoading(true);
+      const response = await apiRequest("POST", "/api/auth/admin", { adminKey });
+      const data = await response.json();
+      
+      setToken(data.token);
+      setUser(data.user);
+      
+      localStorage.setItem("auth_token", data.token);
+      localStorage.setItem("auth_user", JSON.stringify(data.user));
+      
+      setLocation("/observer");
+      
+      toast({
+        title: "Admin login successful",
+        description: "Welcome, Administrator!",
+      });
+    } catch (error: any) {
+      toast({
+        title: "Admin login failed",
+        description: error.message || "Invalid admin key",
+        variant: "destructive",
+      });
+      throw error;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const logout = () => {
     setUser(null);
     setToken(null);
@@ -95,7 +126,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, login, logout, isLoading }}>
+    <AuthContext.Provider value={{ user, token, login, loginAdmin, logout, isLoading }}>
       {children}
     </AuthContext.Provider>
   );

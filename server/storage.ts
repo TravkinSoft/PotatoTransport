@@ -2,6 +2,7 @@ import {
   pins, 
   vehicles, 
   loadTickets,
+  auditLogs,
   type Pin, 
   type InsertPin, 
   type Vehicle, 
@@ -9,7 +10,9 @@ import {
   type LoadTicket,
   type InsertLoadTicket,
   type VehicleWithTickets,
-  type LoadTicketWithVehicle
+  type LoadTicketWithVehicle,
+  type AuditLog,
+  type InsertAuditLog
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, isNull } from "drizzle-orm";
@@ -38,6 +41,10 @@ export interface IStorage {
   createLoadTicket(insertTicket: InsertLoadTicket): Promise<LoadTicket>;
   receiveLoadTicket(id: string): Promise<LoadTicket>;
   getTodaysReceivedTickets(): Promise<LoadTicketWithVehicle[]>;
+  
+  // Audit logging
+  createAuditLog(insertAuditLog: InsertAuditLog): Promise<AuditLog>;
+  getAuditLogs(): Promise<AuditLog[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -261,6 +268,21 @@ export class DatabaseStorage implements IStorage {
       ...row.loadTicket,
       vehicle: row.vehicle,
     }));
+  }
+
+  async createAuditLog(insertAuditLog: InsertAuditLog): Promise<AuditLog> {
+    const [auditLog] = await db
+      .insert(auditLogs)
+      .values(insertAuditLog)
+      .returning();
+    return auditLog;
+  }
+
+  async getAuditLogs(): Promise<AuditLog[]> {
+    return await db
+      .select()
+      .from(auditLogs)
+      .orderBy(desc(auditLogs.createdAt));
   }
 }
 

@@ -6,6 +6,7 @@ import { z } from "zod";
 
 export const roleEnum = pgEnum("role", ["HARVESTER", "WEIGHBRIDGE", "OBSERVER"]);
 export const ticketStatusEnum = pgEnum("ticket_status", ["loaded", "received"]);
+export const auditActionEnum = pgEnum("audit_action", ["LOGIN", "LOGOUT", "CREATE_VEHICLE", "LOAD_VEHICLE", "RECEIVE_LOAD", "PIN_CREATED", "PIN_DEACTIVATED", "EXPORT_DATA"]);
 
 export const pins = pgTable("pins", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -35,6 +36,16 @@ export const loadTickets = pgTable("load_tickets", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
+export const auditLogs = pgTable("audit_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  action: auditActionEnum("action").notNull(),
+  role: roleEnum("role").notNull(),
+  details: text("details"),
+  ipAddress: varchar("ip_address"),
+  userAgent: text("user_agent"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export const vehicleRelations = relations(vehicles, ({ many }) => ({
   loadTickets: many(loadTickets),
 }));
@@ -52,7 +63,7 @@ export const insertPinSchema = createInsertSchema(pins).omit({
   createdAt: true,
   updatedAt: true,
 }).extend({
-  pin: z.string().min(4).max(6).regex(/^\d+$/, "PIN must contain only digits"),
+  pin: z.string().length(4).regex(/^\d+$/, "PIN must be exactly 4 digits"),
 });
 
 export const insertVehicleSchema = createInsertSchema(vehicles).omit({
@@ -70,7 +81,16 @@ export const insertLoadTicketSchema = createInsertSchema(loadTickets).omit({
 });
 
 export const authPinSchema = z.object({
-  pin: z.string().min(4).max(6).regex(/^\d+$/, "PIN must contain only digits"),
+  pin: z.string().length(4).regex(/^\d+$/, "PIN must be exactly 4 digits"),
+});
+
+export const adminAuthSchema = z.object({
+  adminKey: z.string().min(1, "Admin key required"),
+});
+
+export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({
+  id: true,
+  createdAt: true,
 });
 
 export type Pin = typeof pins.$inferSelect;
@@ -80,6 +100,9 @@ export type InsertVehicle = z.infer<typeof insertVehicleSchema>;
 export type LoadTicket = typeof loadTickets.$inferSelect;
 export type InsertLoadTicket = z.infer<typeof insertLoadTicketSchema>;
 export type AuthPin = z.infer<typeof authPinSchema>;
+export type AdminAuth = z.infer<typeof adminAuthSchema>;
+export type AuditLog = typeof auditLogs.$inferSelect;
+export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
 
 export type VehicleWithTickets = Vehicle & {
   loadTickets: LoadTicket[];
