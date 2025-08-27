@@ -1,0 +1,66 @@
+{
+  "name": "Potato Transport Control",
+  "short_name": "PotatoTC",
+  "description": "Workflow management system to control potato transport from field to weighbridge",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#2563eb",
+  "orientation": "portrait-primary",
+  "scope": "/",
+  "lang": "en",
+  "categories": ["productivity", "business"],
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%232563eb'/%3E%3Cpath d='M20 30h60v40H20z' fill='white'/%3E%3Cpath d='M30 40h10v10H30z M50 40h10v10H50z M70 40h10v10H70z' fill='%232563eb'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%232563eb'/%3E%3Cpath d='M20 30h60v40H20z' fill='white'/%3E%3Cpath d='M30 40h10v10H30z M50 40h10v10H50z M70 40h10v10H70z' fill='%232563eb'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Harvester Dashboard",
+      "short_name": "Harvester",
+      "description": "Access harvester controls",
+      "url": "/harvester",
+      "icons": [
+        {
+          "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2316a34a' stroke-width='2'%3E%3Cpath d='M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2z'/%3E%3Cpath d='M22 18h-4V6h4a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2z'/%3E%3C/svg%3E",
+          "sizes": "96x96"
+        }
+      ]
+    },
+    {
+      "name": "Weighbridge Dashboard",
+      "short_name": "Weighbridge",
+      "description": "Access weighbridge controls",
+      "url": "/weighbridge",
+      "icons": [
+        {
+          "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232563eb' stroke-width='2'%3E%3Cpath d='M5 17H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1m0 8h18a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2H5m0 8V9'/%3E%3C/svg%3E",
+          "sizes": "96x96"
+        }
+      ]
+    },
+    {
+      "name": "Observer Dashboard",
+      "short_name": "Observer",
+      "description": "Access observer controls",
+      "url": "/observer",
+      "icons": [
+        {
+          "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'%3E%3Cpath d='M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E",
+          "sizes": "96x96"
+        }
+      ]
+    }
+  ],
+  "prefer_related_applications": false
+}
