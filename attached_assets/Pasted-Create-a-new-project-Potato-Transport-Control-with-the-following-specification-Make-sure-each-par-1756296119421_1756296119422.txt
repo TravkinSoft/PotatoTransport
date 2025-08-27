@@ -1,0 +1,124 @@
+Create a new project "Potato Transport Control" with the following specification.
+Make sure each part is fully developed, tested and responsive for both mobile (≥360px) and desktop (≥1280px).
+Do not skip any items.
+
+## Goal
+Workflow to control potato transport from field to weighbridge.
+Three roles: HARVESTER, WEIGHBRIDGE, OBSERVER (admin).
+Online-first system with offline fallback (PWA). PIN-based login. 
+Responsive UI for both mobile and desktop.
+
+## Roles and Auth
+- Roles: HARVESTER, WEIGHBRIDGE, OBSERVER.
+- Login at /login with 4–6 digit PIN code.
+- DB table: pins(id, role ENUM['HARVESTER','WEIGHBRIDGE','OBSERVER'], pin_hash, is_active, created_at, updated_at).
+- POST /api/auth/pin {pin} → verify, issue JWT with {role}.
+- Lock PIN after 5 wrong tries for 10 min. Rate-limit 10/min per IP.
+- Routes:
+  - /harvester → HARVESTER only
+  - /weighbridge → WEIGHBRIDGE only
+  - /observer → OBSERVER only
+- Unauthorized → /login.
+- Server enforces roles strictly.
+
+### PIN Management (Observer only)
+- Only OBSERVER can manage PIN codes.
+- Observer panel "Users / PINs":
+  - List of current PINs (masked, role shown).
+  - Add PIN → choose role (Harvester/Weighbridge), set PIN (4–6 digits).
+  - Edit PIN (reset/change).
+  - Deactivate PIN (is_active=false).
+- Security:
+  - PINs stored hashed (bcrypt).
+  - Duplicate active PINs blocked.
+  - Actions logged with timestamp.
+
+## DB
+- vehicles(id, plate UNIQUE NOT NULL, driver_name NOT NULL, is_active BOOLEAN DEFAULT true, created_at, updated_at)
+- load_tickets(
+    id, vehicle_id, status ENUM['loaded','received'],
+    loaded_at TIMESTAMP, received_at TIMESTAMP,
+    created_by, updated_at
+  )
+- Only one active (status=loaded) ticket per vehicle.
+
+## API
+- Vehicles:
+  - GET /api/vehicles
+  - POST /api/vehicles {plate, driver_name} → OBSERVER only
+  - PATCH /api/vehicles/:id {plate?, driver_name?, is_active?} → OBSERVER only
+- Tickets:
+  - POST /api/load-tickets {vehicle_id} → Harvester only
+    * reject if active ticket exists (409)
+  - PATCH /api/load-tickets/:id/receive → Weighbridge only
+    * only if status=loaded
+- PINs:
+  - GET /api/pins → OBSERVER only
+  - POST /api/pins {role, pin} → OBSERVER only
+  - PATCH /api/pins/:id {pin?, is_active?} → OBSERVER only
+
+## Harvester screen (/harvester)
+- Shows list of all active vehicles.
+- Idle → green card/row, button "Mark as Loaded".
+- Loaded → red card/row, label "Loaded • HH:MM", button disabled.
+- On click POST ticket. When Weighbridge receives, row clears to idle instantly.
+
+## Weighbridge screen (/weighbridge)
+- Tab Pending: list loaded tickets (red rows).
+  - Row: plate, driver, loaded time.
+  - Button "Receive" → PATCH receive, move row to Received Today.
+- Tab Received Today: all tickets received today.
+
+## Observer screen (/observer)
+- Dashboard: Pending and Received Today (read-only).
+- Vehicles management:
+  - Add vehicle → modal {Plate, Driver}.
+  - Edit vehicle.
+  - Deactivate vehicle (is_active=false).
+- PIN management panel:
+  - Add/Edit/Deactivate PINs.
+- History / Journal:
+  - Table of all load_tickets: Plate | Driver | Loaded_at | Received_at | Duration.
+  - Filters: by date range, by vehicle.
+  - Sort by time.
+  - Export CSV/Excel.
+- Observer only has access to History.
+
+## Realtime Sync
+- All updates propagate instantly without full reload.
+- Use WebSocket channel "tickets" (preferred) or polling fallback (10s).
+- Harvester load → appears in Weighbridge Pending + Observer Pending.
+- Weighbridge receive → clears Harvester row, moves to Received Today, updates Observer.
+- Vehicle and PIN changes by Observer update Harvester and Weighbridge instantly.
+
+## Offline-first PWA
+- App installable.
+- Service worker caches shell, GET endpoints, queues POST/PATCH.
+- Harvester offline: provisional ticket “Loaded • offline”.
+- Weighbridge offline: provisional “Received • offline”.
+- Observer offline: cached lists, queued vehicle/PIN edits.
+- Sync on reconnect.
+
+## UI / Design
+- Responsive design: mobile (≥360px) and desktop (≥1280px).
+- Mobile:
+  * Cards or stacked lists, large touch buttons, full width.
+- Desktop:
+  * Multi-column tables with sorting, wider layout.
+- No horizontal scroll.
+- Min font size 16px.
+- **Colors**:
+  * idle → green background/border
+  * loaded → red background/border
+  * text high contrast (white on red, black on green).
+
+## Acceptance
+- Login with PIN routes to correct role screen.
+- Observer can create/edit/deactivate PINs and vehicles.
+- Harvester can load once, duplicate blocked.
+- Weighbridge can receive; row clears on Harvester, Observer updated.
+- Observer sees all history with duration and can export it.
+- All changes update instantly across screens without reload.
+- Works offline and syncs on reconnect.
+- Responsive on both mobile and desktop.
+- Status colors applied consistently.
