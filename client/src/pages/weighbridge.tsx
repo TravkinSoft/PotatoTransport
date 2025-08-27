@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useState, useMemo, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useWebSocket } from "@/hooks/use-websocket";
 import { Badge } from "@/components/ui/badge";
 import Header from "@/components/layout/header";
 import TicketCard from "@/components/tickets/ticket-card";
@@ -17,29 +18,56 @@ export default function Weighbridge() {
 
   const { data: pendingTickets = [] } = useQuery<LoadTicketWithVehicle[]>({
     queryKey: ["/api/load-tickets", "pending"],
-    refetchInterval: 10000,
+    staleTime: 30000,
   });
 
   const { data: receivedTickets = [] } = useQuery<LoadTicketWithVehicle[]>({
     queryKey: ["/api/load-tickets", "received-today"],
-    refetchInterval: 10000,
+    staleTime: 30000,
   });
+
+  // WebSocket for real-time updates
+  useWebSocket();
 
   const receiveTicketMutation = useMutation({
     mutationFn: async (ticketId: string) => {
-      setLoadingTicketId(ticketId);
       const response = await apiRequest("PATCH", `/api/load-tickets/${ticketId}/receive`);
       return response.json();
     },
+    onMutate: async (ticketId) => {
+      setLoadingTicketId(ticketId);
+      
+      // Optimistic update - move ticket from pending to received
+      await queryClient.cancelQueries({ queryKey: ["/api/load-tickets"] });
+      const previousPending = queryClient.getQueryData(["/api/load-tickets", "pending"]);
+      const previousReceived = queryClient.getQueryData(["/api/load-tickets", "received-today"]);
+      
+      const ticketToMove = (previousPending as LoadTicketWithVehicle[])?.find(t => t.id === ticketId);
+      if (ticketToMove) {
+        queryClient.setQueryData(["/api/load-tickets", "pending"], (old: LoadTicketWithVehicle[] = []) => 
+          old.filter(ticket => ticket.id !== ticketId)
+        );
+        queryClient.setQueryData(["/api/load-tickets", "received-today"], (old: LoadTicketWithVehicle[] = []) => 
+          [{ ...ticketToMove, status: 'received' as const, receivedAt: new Date().toISOString() }, ...old]
+        );
+      }
+      
+      return { previousPending, previousReceived };
+    },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/load-tickets"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/vehicles"] });
       toast({
         title: "Success",
         description: "Load received successfully",
       });
     },
-    onError: (error: any) => {
+    onError: (error: any, ticketId, context) => {
+      // Rollback optimistic updates
+      if (context?.previousPending) {
+        queryClient.setQueryData(["/api/load-tickets", "pending"], context.previousPending);
+      }
+      if (context?.previousReceived) {
+        queryClient.setQueryData(["/api/load-tickets", "received-today"], context.previousReceived);
+      }
       toast({
         title: "Error",
         description: error.message || "Failed to receive load",
@@ -48,12 +76,13 @@ export default function Weighbridge() {
     },
     onSettled: () => {
       setLoadingTicketId(null);
+      queryClient.invalidateQueries({ queryKey: ["/api/load-tickets"] });
     },
   });
 
-  const handleReceiveLoad = (ticketId: string) => {
+  const handleReceiveLoad = useCallback((ticketId: string) => {
     receiveTicketMutation.mutate(ticketId);
-  };
+  }, [receiveTicketMutation]);
 
   const currentTickets = activeTab === "pending" ? pendingTickets : receivedTickets;
 

@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
-import { LogOut } from "lucide-react";
+import { useUI } from "@/contexts/ui-context";
+import { LogOut, Grid3X3 } from "lucide-react";
 
 interface HeaderProps {
   title: string;
@@ -8,6 +9,7 @@ interface HeaderProps {
 
 export default function Header({ title }: HeaderProps) {
   const { logout } = useAuth();
+  const { dense, toggleDense } = useUI();
 
   return (
     <header className="bg-card border-b border-border shadow-sm">
@@ -16,15 +18,27 @@ export default function Header({ title }: HeaderProps) {
           <div className="flex items-center">
             <h1 className="text-xl font-semibold text-foreground">{title}</h1>
           </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={logout}
-            className="text-muted-foreground hover:text-foreground"
-            data-testid="logout-button"
-          >
-            <LogOut className="w-5 h-5" />
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={toggleDense}
+              className="text-muted-foreground hover:text-foreground"
+              title={dense ? "Disable Dense Mode" : "Enable Dense Mode"}
+              data-testid="dense-toggle-button"
+            >
+              <Grid3X3 className="w-5 h-5" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={logout}
+              className="text-muted-foreground hover:text-foreground"
+              data-testid="logout-button"
+            >
+              <LogOut className="w-5 h-5" />
+            </Button>
+          </div>
         </div>
       </div>
     </header>

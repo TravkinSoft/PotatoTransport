@@ -3,6 +3,28 @@ import { useAuth } from "./use-auth";
 import { queryClient } from "@/lib/queryClient";
 import { useToast } from "./use-toast";
 
+// Debounced update function to batch WebSocket updates
+function createDebouncedInvalidate() {
+  const pending = new Set<string>();
+  let timeoutId: NodeJS.Timeout | null = null;
+
+  return (queryKey: string) => {
+    pending.add(queryKey);
+    
+    if (timeoutId) clearTimeout(timeoutId);
+    
+    timeoutId = setTimeout(() => {
+      const keys = Array.from(pending);
+      pending.clear();
+      
+      // Batch invalidate all pending query keys
+      keys.forEach(key => {
+        queryClient.invalidateQueries({ queryKey: [key] });
+      });
+    }, 500); // 500ms debounce
+  };
+}
+
 interface WebSocketMessage {
   type: string;
   [key: string]: any;
@@ -21,6 +43,7 @@ export function WebSocketProvider({ children }: { children: React.ReactNode }) {
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const { toast } = useToast();
+  const debouncedInvalidate = useRef(createDebouncedInvalidate());
 
   const connect = () => {
     if (!token || !user) return;
@@ -76,9 +99,9 @@ export function WebSocketProvider({ children }: { children: React.ReactNode }) {
   const handleWebSocketMessage = (message: WebSocketMessage) => {
     switch (message.type) {
       case "vehicle_loaded":
-        // Invalidate vehicle and ticket queries
-        queryClient.invalidateQueries({ queryKey: ["/api/vehicles"] });
-        queryClient.invalidateQueries({ queryKey: ["/api/load-tickets"] });
+        // Debounced invalidate vehicle and ticket queries
+        debouncedInvalidate.current("/api/vehicles");
+        debouncedInvalidate.current("/api/load-tickets");
         
         toast({
           title: "Vehicle Loaded",
@@ -87,9 +110,9 @@ export function WebSocketProvider({ children }: { children: React.ReactNode }) {
         break;
 
       case "vehicle_received":
-        // Invalidate vehicle and ticket queries
-        queryClient.invalidateQueries({ queryKey: ["/api/vehicles"] });
-        queryClient.invalidateQueries({ queryKey: ["/api/load-tickets"] });
+        // Debounced invalidate vehicle and ticket queries
+        debouncedInvalidate.current("/api/vehicles");
+        debouncedInvalidate.current("/api/load-tickets");
         
         toast({
           title: "Vehicle Received",
@@ -98,14 +121,14 @@ export function WebSocketProvider({ children }: { children: React.ReactNode }) {
         break;
 
       case "vehicle_updated":
-        // Invalidate vehicle queries
-        queryClient.invalidateQueries({ queryKey: ["/api/vehicles"] });
+        // Debounced invalidate vehicle queries
+        debouncedInvalidate.current("/api/vehicles");
         break;
 
       case "pin_updated":
-        // Invalidate PIN queries (Observer only)
+        // Debounced invalidate PIN queries (Observer only)
         if (user?.role === "OBSERVER") {
-          queryClient.invalidateQueries({ queryKey: ["/api/pins"] });
+          debouncedInvalidate.current("/api/pins");
         }
         break;
 

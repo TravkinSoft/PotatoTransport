@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "./hooks/use-auth";
 import { WebSocketProvider } from "./hooks/use-websocket";
+import { UIProvider } from "./contexts/ui-context";
 import ProtectedRoute from "./components/auth/protected-route";
 
 // Pages
@@ -46,14 +47,16 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <WebSocketProvider>
-          <TooltipProvider>
-            <Toaster />
-            <Router />
-          </TooltipProvider>
-        </WebSocketProvider>
-      </AuthProvider>
+      <UIProvider>
+        <AuthProvider>
+          <WebSocketProvider>
+            <TooltipProvider>
+              <Toaster />
+              <Router />
+            </TooltipProvider>
+          </WebSocketProvider>
+        </AuthProvider>
+      </UIProvider>
     </QueryClientProvider>
   );
 }

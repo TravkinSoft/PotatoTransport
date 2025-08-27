@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { useState, useMemo, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useWebSocket } from "@/hooks/use-websocket";
 import Header from "@/components/layout/header";
 import VehicleCard from "@/components/vehicles/vehicle-card";
 import VehicleTable from "@/components/vehicles/vehicle-table";
+import VehicleListVirtualized from "@/components/vehicles/vehicle-list-virtualized";
 import type { VehicleWithTickets } from "@shared/schema";
 
 export default function Harvester() {
@@ -15,24 +17,45 @@ export default function Harvester() {
 
   const { data: vehicles = [], isLoading } = useQuery<VehicleWithTickets[]>({
     queryKey: ["/api/vehicles"],
-    refetchInterval: 10000, // Fallback polling every 10 seconds
+    staleTime: 30000, // Consider data fresh for 30 seconds
   });
+
+  // WebSocket for real-time updates (no more polling)
+  useWebSocket();
 
   const loadTicketMutation = useMutation({
     mutationFn: async (vehicleId: string) => {
-      setLoadingVehicleId(vehicleId);
       const response = await apiRequest("POST", "/api/load-tickets", { vehicleId });
       return response.json();
     },
+    onMutate: async (vehicleId) => {
+      setLoadingVehicleId(vehicleId);
+      
+      // Optimistic update
+      await queryClient.cancelQueries({ queryKey: ["/api/vehicles"] });
+      const previousVehicles = queryClient.getQueryData(["/api/vehicles"]);
+      
+      queryClient.setQueryData(["/api/vehicles"], (old: VehicleWithTickets[] = []) => 
+        old.map(vehicle => 
+          vehicle.id === vehicleId 
+            ? { ...vehicle, loadTickets: [{ vehicleId, status: 'loaded' as const, id: 'temp' } as any] }
+            : vehicle
+        )
+      );
+      
+      return { previousVehicles };
+    },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/vehicles"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/load-tickets"] });
       toast({
         title: "Success",
         description: "Vehicle marked as loaded successfully",
       });
     },
-    onError: (error: any) => {
+    onError: (error: any, vehicleId, context) => {
+      // Rollback optimistic update
+      if (context?.previousVehicles) {
+        queryClient.setQueryData(["/api/vehicles"], context.previousVehicles);
+      }
       toast({
         title: "Error",
         description: error.message || "Failed to mark vehicle as loaded",
@@ -41,12 +64,20 @@ export default function Harvester() {
     },
     onSettled: () => {
       setLoadingVehicleId(null);
+      queryClient.invalidateQueries({ queryKey: ["/api/vehicles"] });
     },
   });
 
-  const handleMarkLoaded = (vehicleId: string) => {
+  const handleMarkLoaded = useCallback((vehicleId: string) => {
     loadTicketMutation.mutate(vehicleId);
-  };
+  }, [loadTicketMutation]);
+
+  // Memoize filtered vehicles for performance
+  const idleVehicles = useMemo(() => 
+    vehicles.filter(vehicle => vehicle.loadTickets.length === 0 || 
+      !vehicle.loadTickets.some(ticket => ticket.status === 'loaded')), 
+    [vehicles]
+  );
 
   if (isLoading) {
     return (
@@ -76,7 +107,7 @@ export default function Harvester() {
         {/* Mobile: Card Layout */}
         {isMobile ? (
           <div className="space-y-4" data-testid="vehicles-mobile-view">
-            {vehicles.map((vehicle) => (
+            {idleVehicles.map((vehicle) => (
               <VehicleCard
                 key={vehicle.id}
                 vehicle={vehicle}
@@ -85,18 +116,28 @@ export default function Harvester() {
               />
             ))}
           </div>
+        ) : idleVehicles.length > 10 ? (
+          /* Desktop: Virtualized List for many vehicles */
+          <div data-testid="vehicles-virtualized-view">
+            <VehicleListVirtualized
+              vehicles={idleVehicles}
+              onMarkLoaded={handleMarkLoaded}
+              loadingVehicleId={loadingVehicleId}
+              height={600}
+            />
+          </div>
         ) : (
-          /* Desktop: Table Layout */
+          /* Desktop: Table Layout for few vehicles */
           <div data-testid="vehicles-desktop-view">
             <VehicleTable
-              vehicles={vehicles}
+              vehicles={idleVehicles}
               onMarkLoaded={handleMarkLoaded}
               isLoading={loadingVehicleId !== null}
             />
           </div>
         )}
 
-        {vehicles.length === 0 && !isLoading && (
+        {idleVehicles.length === 0 && !isLoading && (
           <div className="text-center py-12" data-testid="no-vehicles-message">
             <p className="text-muted-foreground">No active vehicles found</p>
           </div>

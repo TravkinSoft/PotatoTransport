@@ -176,7 +176,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const ticket = await storage.createLoadTicket({
         ...ticketData,
         createdBy: req.user!.role.toLowerCase()
-      });
+      } as any);
       
       await storage.createAuditLog({
         action: "LOAD_VEHICLE",
