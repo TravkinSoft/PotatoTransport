@@ -13,7 +13,7 @@ import { format } from "date-fns";
 
 interface PinData {
   id: string;
-  role: "HARVESTER" | "WEIGHBRIDGE" | "OBSERVER";
+  role: "HARVESTER" | "WEIGHBRIDGE" | "ADMIN";
   isActive: boolean;
   createdAt: string;
   maskedPin: string;

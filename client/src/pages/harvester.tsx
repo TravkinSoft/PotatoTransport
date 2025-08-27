@@ -8,12 +8,18 @@ import Header from "@/components/layout/header";
 import VehicleCard from "@/components/vehicles/vehicle-card";
 import VehicleTable from "@/components/vehicles/vehicle-table";
 import VehicleListVirtualized from "@/components/vehicles/vehicle-list-virtualized";
+import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import type { VehicleWithTickets } from "@shared/schema";
 
 export default function Harvester() {
   const isMobile = useIsMobile();
   const { toast } = useToast();
   const [loadingVehicleId, setLoadingVehicleId] = useState<string | null>(null);
+  const [confirmDialog, setConfirmDialog] = useState<{
+    open: boolean;
+    vehicleId: string;
+    vehiclePlate: string;
+  }>({ open: false, vehicleId: "", vehiclePlate: "" });
 
   const { data: vehicles = [], isLoading } = useQuery<VehicleWithTickets[]>({
     queryKey: ["/api/vehicles"],
@@ -68,14 +74,21 @@ export default function Harvester() {
     },
   });
 
-  const handleMarkLoaded = useCallback((vehicleId: string) => {
-    loadTicketMutation.mutate(vehicleId);
-  }, [loadTicketMutation]);
+  const handleMarkLoaded = useCallback((vehicleId: string, vehiclePlate: string) => {
+    setConfirmDialog({ open: true, vehicleId, vehiclePlate });
+  }, []);
+
+  const confirmMarkLoaded = useCallback(() => {
+    if (confirmDialog.vehicleId) {
+      loadTicketMutation.mutate(confirmDialog.vehicleId);
+      setConfirmDialog({ open: false, vehicleId: "", vehiclePlate: "" });
+    }
+  }, [confirmDialog.vehicleId, loadTicketMutation]);
 
   // Memoize filtered vehicles for performance
   const idleVehicles = useMemo(() => 
-    vehicles.filter(vehicle => vehicle.loadTickets.length === 0 || 
-      !vehicle.loadTickets.some(ticket => ticket.status === 'loaded')), 
+    vehicles?.filter(vehicle => vehicle.loadTickets.length === 0 || 
+      !vehicle.loadTickets.some(ticket => ticket.status === 'loaded')) || [], 
     [vehicles]
   );
 
@@ -143,6 +156,16 @@ export default function Harvester() {
           </div>
         )}
       </main>
+
+      <ConfirmationDialog
+        open={confirmDialog.open}
+        onOpenChange={(open) => setConfirmDialog(prev => ({ ...prev, open }))}
+        title="Confirm Load Vehicle"
+        description={`Are you sure you want to mark vehicle ${confirmDialog.vehiclePlate} as loaded?`}
+        confirmText="Mark as Loaded"
+        onConfirm={confirmMarkLoaded}
+        isLoading={loadingVehicleId === confirmDialog.vehicleId}
+      />
     </div>
   );
 }

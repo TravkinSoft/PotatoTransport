@@ -29,13 +29,13 @@ function Router() {
           <Weighbridge />
         </ProtectedRoute>
       </Route>
-      <Route path="/observer">
-        <ProtectedRoute allowedRoles={["OBSERVER"]}>
+      <Route path="/admin">
+        <ProtectedRoute allowedRoles={["ADMIN"]}>
           <Observer />
         </ProtectedRoute>
       </Route>
       <Route path="/">
-        <ProtectedRoute allowedRoles={["HARVESTER", "WEIGHBRIDGE", "OBSERVER"]}>
+        <ProtectedRoute allowedRoles={["HARVESTER", "WEIGHBRIDGE", "ADMIN"]}>
           <div />
         </ProtectedRoute>
       </Route>

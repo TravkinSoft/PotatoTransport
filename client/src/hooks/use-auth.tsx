@@ -5,7 +5,7 @@ import { useToast } from "./use-toast";
 
 interface User {
   id: string;
-  role: "HARVESTER" | "WEIGHBRIDGE" | "OBSERVER";
+  role: "HARVESTER" | "WEIGHBRIDGE" | "ADMIN";
 }
 
 interface AuthContextType {
@@ -61,7 +61,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const roleRoutes = {
         HARVESTER: "/harvester",
         WEIGHBRIDGE: "/weighbridge",
-        OBSERVER: "/observer"
+        ADMIN: "/admin"
       };
       
       setLocation(roleRoutes[data.user.role as keyof typeof roleRoutes]);
@@ -94,7 +94,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem("auth_token", data.token);
       localStorage.setItem("auth_user", JSON.stringify(data.user));
       
-      setLocation("/observer");
+      setLocation("/admin");
       
       toast({
         title: "Admin login successful",

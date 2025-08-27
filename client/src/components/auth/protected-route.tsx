@@ -5,7 +5,7 @@ import { Loader2 } from "lucide-react";
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
-  allowedRoles: ("HARVESTER" | "WEIGHBRIDGE" | "OBSERVER")[];
+  allowedRoles: ("HARVESTER" | "WEIGHBRIDGE" | "ADMIN")[];
 }
 
 export default function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) {
@@ -24,7 +24,7 @@ export default function ProtectedRoute({ children, allowedRoles }: ProtectedRout
         const roleRoutes = {
           HARVESTER: "/harvester",
           WEIGHBRIDGE: "/weighbridge",
-          OBSERVER: "/observer"
+          ADMIN: "/admin"
         };
         setLocation(roleRoutes[user.role]);
         return;
@@ -35,7 +35,7 @@ export default function ProtectedRoute({ children, allowedRoles }: ProtectedRout
         const roleRoutes = {
           HARVESTER: "/harvester",
           WEIGHBRIDGE: "/weighbridge",
-          OBSERVER: "/observer"
+          ADMIN: "/admin"
         };
         setLocation(roleRoutes[user.role]);
       }

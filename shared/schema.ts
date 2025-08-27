@@ -4,7 +4,7 @@ import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const roleEnum = pgEnum("role", ["HARVESTER", "WEIGHBRIDGE", "OBSERVER"]);
+export const roleEnum = pgEnum("role", ["HARVESTER", "WEIGHBRIDGE", "ADMIN"]);
 export const ticketStatusEnum = pgEnum("ticket_status", ["loaded", "received"]);
 export const auditActionEnum = pgEnum("audit_action", ["LOGIN", "LOGOUT", "CREATE_VEHICLE", "LOAD_VEHICLE", "RECEIVE_LOAD", "PIN_CREATED", "PIN_DEACTIVATED", "EXPORT_DATA"]);
 

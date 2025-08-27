@@ -11,7 +11,7 @@ interface VehicleItemProps {
   style: React.CSSProperties;
   data: {
     vehicles: VehicleWithTickets[];
-    onMarkLoaded: (vehicleId: string) => void;
+    onMarkLoaded: (vehicleId: string, vehiclePlate: string) => void;
     loadingVehicleId: string | null;
     dense?: boolean;
   };
@@ -58,7 +58,7 @@ const VehicleItem = memo(({ index, style, data }: VehicleItemProps) => {
         
         {!hasActiveTicket && (
           <Button 
-            onClick={() => onMarkLoaded(vehicle.id)}
+            onClick={() => onMarkLoaded(vehicle.id, vehicle.plate)}
             disabled={isLoading}
             size={buttonSize}
             className={dense ? "h-8 px-3 text-xs" : ""}
@@ -83,7 +83,7 @@ VehicleItem.displayName = 'VehicleItem';
 
 interface VehicleListVirtualizedProps {
   vehicles: VehicleWithTickets[];
-  onMarkLoaded: (vehicleId: string) => void;
+  onMarkLoaded: (vehicleId: string, vehiclePlate: string) => void;
   loadingVehicleId: string | null;
   dense?: boolean;
   height?: number;
@@ -117,6 +117,7 @@ export default function VehicleListVirtualized({
     <div className="border rounded-lg overflow-hidden">
       <List
         height={Math.min(height, vehicles.length * itemHeight)}
+        width="100%"
         itemCount={vehicles.length}
         itemSize={itemHeight}
         itemData={itemData}

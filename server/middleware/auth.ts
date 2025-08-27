@@ -8,7 +8,7 @@ const JWT_SECRET = process.env.JWT_SECRET || "potato-transport-secret-key";
 export interface AuthRequest extends Request {
   user?: {
     id: string;
-    role: "HARVESTER" | "WEIGHBRIDGE" | "OBSERVER";
+    role: "HARVESTER" | "WEIGHBRIDGE" | "ADMIN";
   };
 }
 
@@ -55,7 +55,7 @@ export function recordPinAttempt(pin: string, success: boolean): void {
   pinAttemptsStore.set(pin, current);
 }
 
-export function generateToken(userId: string, role: "HARVESTER" | "WEIGHBRIDGE" | "OBSERVER"): string {
+export function generateToken(userId: string, role: "HARVESTER" | "WEIGHBRIDGE" | "ADMIN"): string {
   return jwt.sign(
     { id: userId, role },
     JWT_SECRET,
@@ -63,7 +63,7 @@ export function generateToken(userId: string, role: "HARVESTER" | "WEIGHBRIDGE" 
   );
 }
 
-export function verifyToken(token: string): { id: string; role: "HARVESTER" | "WEIGHBRIDGE" | "OBSERVER" } | null {
+export function verifyToken(token: string): { id: string; role: "HARVESTER" | "WEIGHBRIDGE" | "ADMIN" } | null {
   try {
     const decoded = jwt.verify(token, JWT_SECRET) as any;
     return { id: decoded.id, role: decoded.role };
@@ -91,7 +91,7 @@ export function requireAuth(req: AuthRequest, res: Response, next: NextFunction)
   next();
 }
 
-export function requireRole(...roles: ("HARVESTER" | "WEIGHBRIDGE" | "OBSERVER")[]) {
+export function requireRole(...roles: ("HARVESTER" | "WEIGHBRIDGE" | "ADMIN")[]) {
   return (req: AuthRequest, res: Response, next: NextFunction): void => {
     if (!req.user) {
       res.status(401).json({ message: "Authentication required" });

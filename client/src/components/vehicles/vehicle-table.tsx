@@ -17,7 +17,7 @@ interface VehicleTableProps {
   showActions?: boolean;
   onEdit?: (vehicle: Vehicle) => void;
   onDeactivate?: (vehicle: Vehicle) => void;
-  onMarkLoaded?: (vehicleId: string) => void;
+  onMarkLoaded?: (vehicleId: string, vehiclePlate: string) => void;
   isLoading?: boolean;
 }
 
@@ -122,7 +122,7 @@ export default function VehicleTable({
                     </div>
                   ) : status === 'IDLE' ? (
                     <Button
-                      onClick={() => onMarkLoaded?.(vehicle.id)}
+                      onClick={() => onMarkLoaded?.(vehicle.id, vehicle.plate)}
                       disabled={isLoading}
                       className="bg-success hover:bg-success/90 text-success-foreground"
                       data-testid={`mark-loaded-${vehicle.id}`}

@@ -127,7 +127,7 @@ export function WebSocketProvider({ children }: { children: React.ReactNode }) {
 
       case "pin_updated":
         // Debounced invalidate PIN queries (Observer only)
-        if (user?.role === "OBSERVER") {
+        if (user?.role === "ADMIN") {
           debouncedInvalidate.current("/api/pins");
         }
         break;

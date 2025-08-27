@@ -13,7 +13,7 @@ export default function Login() {
       const roleRoutes = {
         HARVESTER: "/harvester",
         WEIGHBRIDGE: "/weighbridge",
-        OBSERVER: "/observer"
+        ADMIN: "/admin"
       };
       setLocation(roleRoutes[user.role]);
     }

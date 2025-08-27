@@ -4,7 +4,7 @@ import { verifyToken } from "../middleware/auth";
 
 interface AuthenticatedWebSocket extends WebSocket {
   userId?: string;
-  role?: "HARVESTER" | "WEIGHBRIDGE" | "OBSERVER";
+  role?: "HARVESTER" | "WEIGHBRIDGE" | "ADMIN";
 }
 
 export class WebSocketManager {
@@ -59,7 +59,7 @@ export class WebSocketManager {
     });
   }
 
-  broadcastToRole(role: "HARVESTER" | "WEIGHBRIDGE" | "OBSERVER", message: any): void {
+  broadcastToRole(role: "HARVESTER" | "WEIGHBRIDGE" | "ADMIN", message: any): void {
     const data = JSON.stringify(message);
     this.clients.forEach((client) => {
       if (client.role === role && client.readyState === WebSocket.OPEN) {
@@ -104,7 +104,7 @@ export class WebSocketManager {
   }
 
   notifyPinUpdated(pinId: string): void {
-    this.broadcastToRole("OBSERVER", {
+    this.broadcastToRole("ADMIN", {
       type: "pin_updated",
       pinId,
       timestamp: new Date().toISOString()
