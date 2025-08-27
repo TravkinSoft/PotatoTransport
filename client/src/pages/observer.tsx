@@ -42,7 +42,7 @@ type ActiveTab = "dashboard" | "vehicles" | "pins" | "history";
 
 interface PinData {
   id: string;
-  role: "HARVESTER" | "WEIGHBRIDGE" | "ADMIN";
+  role: "HARVESTER" | "WEIGHBRIDGE" | "OBSERVER";
   isActive: boolean;
   createdAt: string;
   maskedPin: string;
@@ -98,7 +98,7 @@ export default function Observer() {
 
   // Filter and sort tickets for history
   let filteredTickets = allTickets;
-  if (vehicleFilter && vehicleFilter !== "all") {
+  if (vehicleFilter) {
     filteredTickets = filteredTickets.filter(ticket => ticket.vehicleId === vehicleFilter);
   }
 
@@ -292,7 +292,7 @@ export default function Observer() {
       const params = new URLSearchParams();
       if (dateFrom) params.set("date_from", dateFrom);
       if (dateTo) params.set("date_to", dateTo);
-      if (vehicleFilter && vehicleFilter !== "all") params.set("vehicle_id", vehicleFilter);
+      if (vehicleFilter) params.set("vehicle_id", vehicleFilter);
 
       const response = await fetch(`/api/export/history?${params.toString()}`, {
         headers: {
@@ -527,7 +527,7 @@ export default function Observer() {
               <SelectValue placeholder="All Vehicles" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Vehicles</SelectItem>
+              <SelectItem value="">All Vehicles</SelectItem>
               {vehicles.map((vehicle) => (
                 <SelectItem key={vehicle.id} value={vehicle.id}>
                   {vehicle.plate}

@@ -2,10 +2,10 @@ import { apiRequest } from "./queryClient";
 
 export interface AuthResponse {
   token: string;
-  role: "HARVESTER" | "WEIGHBRIDGE" | "ADMIN";
+  role: "HARVESTER" | "WEIGHBRIDGE" | "OBSERVER";
   user: {
     id: string;
-    role: "HARVESTER" | "WEIGHBRIDGE" | "ADMIN";
+    role: "HARVESTER" | "WEIGHBRIDGE" | "OBSERVER";
   };
 }
 
@@ -28,7 +28,7 @@ export class AuthService {
     return localStorage.getItem(this.TOKEN_KEY);
   }
 
-  static getUser(): { id: string; role: "HARVESTER" | "WEIGHBRIDGE" | "ADMIN" } | null {
+  static getUser(): { id: string; role: "HARVESTER" | "WEIGHBRIDGE" | "OBSERVER" } | null {
     const userData = localStorage.getItem(this.USER_KEY);
     if (!userData) return null;
     
@@ -53,21 +53,21 @@ export class AuthService {
     return token ? { Authorization: `Bearer ${token}` } : {};
   }
 
-  static hasRole(role: "HARVESTER" | "WEIGHBRIDGE" | "ADMIN"): boolean {
+  static hasRole(role: "HARVESTER" | "WEIGHBRIDGE" | "OBSERVER"): boolean {
     const user = this.getUser();
     return user?.role === role;
   }
 
-  static hasAnyRole(roles: ("HARVESTER" | "WEIGHBRIDGE" | "ADMIN")[]): boolean {
+  static hasAnyRole(roles: ("HARVESTER" | "WEIGHBRIDGE" | "OBSERVER")[]): boolean {
     const user = this.getUser();
     return user ? roles.includes(user.role) : false;
   }
 
-  static getRoleRoute(role: "HARVESTER" | "WEIGHBRIDGE" | "ADMIN"): string {
+  static getRoleRoute(role: "HARVESTER" | "WEIGHBRIDGE" | "OBSERVER"): string {
     const routes = {
       HARVESTER: "/harvester",
       WEIGHBRIDGE: "/weighbridge",
-      ADMIN: "/admin"
+      OBSERVER: "/observer"
     };
     return routes[role];
   }

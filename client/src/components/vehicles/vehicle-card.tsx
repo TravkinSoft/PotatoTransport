@@ -7,7 +7,7 @@ import type { VehicleWithTickets } from "@shared/schema";
 
 interface VehicleCardProps {
   vehicle: VehicleWithTickets;
-  onMarkLoaded?: (vehicleId: string, vehiclePlate: string) => void;
+  onMarkLoaded?: (vehicleId: string) => void;
   isLoading?: boolean;
 }
 
@@ -56,7 +56,7 @@ export default function VehicleCard({ vehicle, onMarkLoaded, isLoading }: Vehicl
           </div>
         ) : (
           <Button
-            onClick={() => onMarkLoaded?.(vehicle.id, vehicle.plate)}
+            onClick={() => onMarkLoaded?.(vehicle.id)}
             disabled={isLoading}
             className="w-full bg-white/20 hover:bg-white/30 text-white transition-colors"
             data-testid={`vehicle-load-button-${vehicle.id}`}

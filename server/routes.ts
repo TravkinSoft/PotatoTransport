@@ -37,7 +37,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (adminKey !== "ADMIN2024") {
         await storage.createAuditLog({
           action: "LOGIN",
-          role: "ADMIN",
+          role: "OBSERVER",
           details: "Failed admin login attempt",
           ipAddress: req.ip,
           userAgent: req.get('User-Agent')
@@ -45,12 +45,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ message: "Invalid admin key" });
       }
       
-      // Create admin session
-      const token = generateToken("admin", "ADMIN");
+      // Create observer admin session
+      const token = generateToken("admin", "OBSERVER");
       
       await storage.createAuditLog({
         action: "LOGIN",
-        role: "ADMIN",
+        role: "OBSERVER",
         details: "Admin login successful",
         ipAddress: req.ip,
         userAgent: req.get('User-Agent')
@@ -58,8 +58,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.json({ 
         token, 
-        role: "ADMIN",
-        user: { id: "admin", role: "ADMIN" }
+        role: "OBSERVER",
+        user: { id: "admin", role: "OBSERVER" }
       });
     } catch (error: any) {
       res.status(400).json({ message: error.message || "Invalid request" });
@@ -119,7 +119,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/vehicles", requireAuth, requireRole("ADMIN"), async (req: AuthRequest, res) => {
+  app.post("/api/vehicles", requireAuth, requireRole("OBSERVER"), async (req: AuthRequest, res) => {
     try {
       const vehicleData = insertVehicleSchema.parse(req.body);
       const vehicle = await storage.createVehicle(vehicleData);
@@ -145,7 +145,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/vehicles/:id", requireAuth, requireRole("ADMIN"), async (req: AuthRequest, res) => {
+  app.patch("/api/vehicles/:id", requireAuth, requireRole("OBSERVER"), async (req: AuthRequest, res) => {
     try {
       const { id } = req.params;
       const updates = insertVehicleSchema.partial().parse(req.body);
@@ -257,7 +257,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // PIN management routes (Observer only)
-  app.get("/api/pins", requireAuth, requireRole("ADMIN"), async (req: AuthRequest, res) => {
+  app.get("/api/pins", requireAuth, requireRole("OBSERVER"), async (req: AuthRequest, res) => {
     try {
       const pins = await storage.getPins();
       // Mask PIN values for security
@@ -272,7 +272,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/pins", requireAuth, requireRole("ADMIN"), async (req: AuthRequest, res) => {
+  app.post("/api/pins", requireAuth, requireRole("OBSERVER"), async (req: AuthRequest, res) => {
     try {
       const pinData = insertPinSchema.parse(req.body);
       const pin = await storage.createPin(pinData);
@@ -298,7 +298,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/pins/:id", requireAuth, requireRole("ADMIN"), async (req: AuthRequest, res) => {
+  app.patch("/api/pins/:id", requireAuth, requireRole("OBSERVER"), async (req: AuthRequest, res) => {
     try {
       const { id } = req.params;
       const updates: any = {};
@@ -336,7 +336,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Export routes
-  app.get("/api/export/history", requireAuth, requireRole("ADMIN"), async (req: AuthRequest, res) => {
+  app.get("/api/export/history", requireAuth, requireRole("OBSERVER"), async (req: AuthRequest, res) => {
     try {
       const { date_from, date_to, vehicle_id, format: exportFormat = 'csv' } = req.query;
       
@@ -423,7 +423,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Audit log routes
-  app.get("/api/audit-logs", requireAuth, requireRole("ADMIN"), async (req: AuthRequest, res) => {
+  app.get("/api/audit-logs", requireAuth, requireRole("OBSERVER"), async (req: AuthRequest, res) => {
     try {
       const auditLogs = await storage.getAuditLogs();
       res.json(auditLogs);
