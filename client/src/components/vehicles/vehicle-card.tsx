@@ -1,10 +1,8 @@
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Clock, LoaderCircle } from "lucide-react";
 import { format } from "date-fns";
-import { ConfirmationModal } from "@/components/ui/confirmation-modal";
 import type { VehicleWithTickets } from "@shared/schema";
 
 interface VehicleCardProps {
@@ -15,7 +13,6 @@ interface VehicleCardProps {
 }
 
 export default function VehicleCard({ vehicle, onMarkLoaded, isLoading, isOptimistic }: VehicleCardProps) {
-  const [showConfirm, setShowConfirm] = useState(false);
   const hasActiveTicket = vehicle.loadTickets.length > 0;
   const activeTicket = hasActiveTicket ? vehicle.loadTickets[0] : null;
 
@@ -52,22 +49,22 @@ export default function VehicleCard({ vehicle, onMarkLoaded, isLoading, isOptimi
             </div>
             <Button
               disabled
-              className="bg-white/20 text-white opacity-50 cursor-not-allowed"
+              className="bg-red-500 text-white opacity-75 cursor-not-allowed"
               data-testid={`vehicle-waiting-button-${vehicle.id}`}
             >
-              Waiting for Receipt
+              Loaded - Waiting
             </Button>
           </div>
         ) : (
           <>
             <Button
-              onClick={() => setShowConfirm(true)}
+              onClick={() => onMarkLoaded?.(vehicle.id)}
               disabled={isLoading || isOptimistic}
               className={`
                 w-full transition-all duration-200
                 ${isOptimistic 
-                  ? "bg-green-500 text-white cursor-wait" 
-                  : "bg-white/20 hover:bg-white/30 text-white"
+                  ? "bg-red-500 hover:bg-red-600 text-white cursor-wait" 
+                  : "bg-green-500 hover:bg-green-600 text-white"
                 }
               `}
               data-testid={`vehicle-load-button-${vehicle.id}`}
@@ -84,18 +81,6 @@ export default function VehicleCard({ vehicle, onMarkLoaded, isLoading, isOptimi
               )}
             </Button>
             
-            <ConfirmationModal
-              open={showConfirm}
-              onOpenChange={setShowConfirm}
-              onConfirm={() => {
-                onMarkLoaded?.(vehicle.id);
-                setShowConfirm(false);
-              }}
-              title="Confirm Load"
-              description={`Are you sure you want to mark ${vehicle.plate} (${vehicle.driverName}) as loaded? This action will create a load ticket.`}
-              confirmText="Mark as Loaded"
-              isLoading={isLoading}
-            />
           </>
         )}
       </CardContent>

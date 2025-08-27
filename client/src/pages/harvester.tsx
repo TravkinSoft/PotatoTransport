@@ -10,6 +10,7 @@ import VehicleCard from "@/components/vehicles/vehicle-card";
 import VehicleTable from "@/components/vehicles/vehicle-table";
 import VehicleListVirtualized from "@/components/vehicles/vehicle-list-virtualized";
 import { useFlipAnimation, preserveFocus } from "@/hooks/use-flip-animation";
+import { ConfirmationModal } from "@/components/ui/confirmation-modal";
 import type { VehicleWithTickets } from "@shared/schema";
 
 export default function Harvester() {
@@ -18,6 +19,9 @@ export default function Harvester() {
   const { user } = useAuth();
   const [loadingVehicleId, setLoadingVehicleId] = useState<string | null>(null);
   const [optimisticVehicleIds, setOptimisticVehicleIds] = useState<Set<string>>(new Set());
+  const [confirmModalOpen, setConfirmModalOpen] = useState(false);
+  const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
+  const [lastClickTime, setLastClickTime] = useState<number>(0);
 
   const { data: vehicles = [], isLoading } = useQuery<VehicleWithTickets[]>({
     queryKey: ["/api/vehicles"],
@@ -105,18 +109,61 @@ export default function Harvester() {
   });
 
   const handleMarkLoaded = useCallback((vehicleId: string) => {
-    loadTicketMutation.mutate(vehicleId);
-  }, [loadTicketMutation]);
+    // Debounce protection - 500ms
+    const now = Date.now();
+    if (now - lastClickTime < 500) {
+      return;
+    }
+    setLastClickTime(now);
+    
+    setSelectedVehicleId(vehicleId);
+    setConfirmModalOpen(true);
+  }, [lastClickTime]);
 
-  // Memoize filtered vehicles for performance
-  const idleVehicles = useMemo(() => 
-    vehicles.filter(vehicle => vehicle.loadTickets.length === 0 || 
-      !vehicle.loadTickets.some(ticket => ticket.status === 'loaded')), 
-    [vehicles]
-  );
+  const handleConfirmLoad = useCallback(() => {
+    if (selectedVehicleId) {
+      loadTicketMutation.mutate(selectedVehicleId);
+      setConfirmModalOpen(false);
+      setSelectedVehicleId(null);
+    }
+  }, [selectedVehicleId, loadTicketMutation]);
+
+  // Group and sort vehicles properly - Idle on top, Loaded on bottom
+  const { idleVehicles, loadedVehicles } = useMemo(() => {
+    if (!vehicles) return { idleVehicles: [], loadedVehicles: [] };
+    
+    const idle: VehicleWithTickets[] = [];
+    const loaded: VehicleWithTickets[] = [];
+    
+    vehicles.forEach(vehicle => {
+      const hasActiveTicket = vehicle.loadTickets?.some(ticket => ticket.status === 'loaded');
+      if (hasActiveTicket) {
+        loaded.push(vehicle);
+      } else {
+        idle.push(vehicle);
+      }
+    });
+    
+    // Sort idle by last_state_at DESC (newest first)
+    // Sort loaded by loadedAt ASC (oldest first - queue order)
+    idle.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+    loaded.sort((a, b) => {
+      const aLoadedAt = a.loadTickets?.[0]?.loadedAt || a.updatedAt;
+      const bLoadedAt = b.loadTickets?.[0]?.loadedAt || b.updatedAt;
+      return new Date(aLoadedAt).getTime() - new Date(bLoadedAt).getTime();
+    });
+    
+    return { idleVehicles: idle, loadedVehicles: loaded };
+  }, [vehicles]);
+
+  // Combined sorted list for display
+  const sortedVehicles = useMemo(() => [
+    ...idleVehicles,
+    ...loadedVehicles
+  ], [idleVehicles, loadedVehicles]);
 
   // FLIP animation for smooth reordering
-  const containerRef = useFlipAnimation<HTMLDivElement>([idleVehicles], 250);
+  const containerRef = useFlipAnimation<HTMLDivElement>([sortedVehicles], 250);
 
   if (isLoading) {
     return (
@@ -145,22 +192,35 @@ export default function Harvester() {
 
         {/* Mobile: Card Layout */}
         {isMobile ? (
-          <div className="space-y-4" data-testid="vehicles-mobile-view">
-            {idleVehicles.map((vehicle) => (
-              <VehicleCard
-                key={vehicle.id}
-                vehicle={vehicle}
-                onMarkLoaded={handleMarkLoaded}
-                isLoading={loadingVehicleId === vehicle.id}
-                isOptimistic={optimisticVehicleIds.has(vehicle.id)}
-              />
-            ))}
+          <div ref={containerRef as React.RefObject<HTMLDivElement>} className="space-y-4" data-testid="vehicles-mobile-view">
+            {sortedVehicles.map((vehicle) => {
+              const isLoaded = vehicle.loadTickets?.some(ticket => ticket.status === 'loaded');
+              const isLoading = loadingVehicleId === vehicle.id;
+              const isOptimistic = optimisticVehicleIds.has(vehicle.id);
+              
+              return (
+                <div
+                  key={vehicle.id}
+                  data-flip-id={vehicle.id}
+                  className={`transition-colors duration-200 ${
+                    isLoaded || isOptimistic ? 'bg-red-50 dark:bg-red-950' : 'bg-green-50 dark:bg-green-950'
+                  }`}
+                >
+                  <VehicleCard
+                    vehicle={vehicle}
+                    onMarkLoaded={handleMarkLoaded}
+                    isLoading={isLoading}
+                    isOptimistic={isOptimistic}
+                  />
+                </div>
+              );
+            })}
           </div>
-        ) : idleVehicles.length > 10 ? (
+        ) : sortedVehicles.length > 10 ? (
           /* Desktop: Virtualized List for many vehicles */
-          <div data-testid="vehicles-virtualized-view">
+          <div ref={containerRef as React.RefObject<HTMLDivElement>} data-testid="vehicles-virtualized-view">
             <VehicleListVirtualized
-              vehicles={idleVehicles}
+              vehicles={sortedVehicles}
               onMarkLoaded={handleMarkLoaded}
               loadingVehicleId={loadingVehicleId}
               optimisticVehicleIds={optimisticVehicleIds}
@@ -169,9 +229,9 @@ export default function Harvester() {
           </div>
         ) : (
           /* Desktop: Table Layout for few vehicles */
-          <div data-testid="vehicles-desktop-view">
+          <div ref={containerRef as React.RefObject<HTMLDivElement>} data-testid="vehicles-desktop-view">
             <VehicleTable
-              vehicles={idleVehicles}
+              vehicles={sortedVehicles}
               onMarkLoaded={handleMarkLoaded}
               loadingVehicleId={loadingVehicleId}
               optimisticVehicleIds={optimisticVehicleIds}
@@ -179,12 +239,24 @@ export default function Harvester() {
           </div>
         )}
 
-        {idleVehicles.length === 0 && !isLoading && (
+        {sortedVehicles.length === 0 && !isLoading && (
           <div className="text-center py-12" data-testid="no-vehicles-message">
             <p className="text-muted-foreground">No active vehicles found</p>
           </div>
         )}
       </main>
+      
+      {/* Confirmation Modal */}
+      <ConfirmationModal
+        open={confirmModalOpen}
+        onOpenChange={setConfirmModalOpen}
+        onConfirm={handleConfirmLoad}
+        title="Подтвердите действие"
+        description="Вы уверены?"
+        confirmText="Подтвердить"
+        cancelText="Отмена"
+        isLoading={loadTicketMutation.isPending}
+      />
     </div>
   );
 }

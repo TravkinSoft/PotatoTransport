@@ -5,6 +5,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useWebSocket } from "@/hooks/use-websocket";
 import { Badge } from "@/components/ui/badge";
+import { ConfirmationModal } from "@/components/ui/confirmation-modal";
 import Header from "@/components/layout/header";
 import TicketCard from "@/components/tickets/ticket-card";
 import TicketTable from "@/components/tickets/ticket-table";
@@ -15,6 +16,9 @@ export default function Weighbridge() {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<"pending" | "received">("pending");
   const [loadingTicketId, setLoadingTicketId] = useState<string | null>(null);
+  const [confirmModalOpen, setConfirmModalOpen] = useState(false);
+  const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
+  const [lastClickTime, setLastClickTime] = useState<number>(0);
 
   const { data: pendingTickets = [] } = useQuery<LoadTicketWithVehicle[]>({
     queryKey: ["/api/load-tickets", "pending"],
@@ -81,8 +85,24 @@ export default function Weighbridge() {
   });
 
   const handleReceiveLoad = useCallback((ticketId: string) => {
-    receiveTicketMutation.mutate(ticketId);
-  }, [receiveTicketMutation]);
+    // Debounce protection - 500ms
+    const now = Date.now();
+    if (now - lastClickTime < 500) {
+      return;
+    }
+    setLastClickTime(now);
+    
+    setSelectedTicketId(ticketId);
+    setConfirmModalOpen(true);
+  }, [lastClickTime]);
+
+  const handleConfirmReceive = useCallback(() => {
+    if (selectedTicketId) {
+      receiveTicketMutation.mutate(selectedTicketId);
+      setConfirmModalOpen(false);
+      setSelectedTicketId(null);
+    }
+  }, [selectedTicketId, receiveTicketMutation]);
 
   const currentTickets = activeTab === "pending" ? pendingTickets : receivedTickets;
 
@@ -172,6 +192,18 @@ export default function Weighbridge() {
           </div>
         )}
       </main>
+      
+      {/* Confirmation Modal */}
+      <ConfirmationModal
+        open={confirmModalOpen}
+        onOpenChange={setConfirmModalOpen}
+        onConfirm={handleConfirmReceive}
+        title="Подтвердите действие"
+        description="Вы уверены?"
+        confirmText="Подтвердить"
+        cancelText="Отмена"
+        isLoading={receiveTicketMutation.isPending}
+      />
     </div>
   );
 }

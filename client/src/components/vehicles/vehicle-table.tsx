@@ -75,6 +75,7 @@ export default function VehicleTable({
             return (
               <TableRow 
                 key={vehicle.id} 
+                data-flip-id={vehicle.id}
                 className="hover:bg-muted/30"
                 data-testid={`vehicle-row-${vehicle.id}`}
               >
@@ -129,8 +130,8 @@ export default function VehicleTable({
                       className={`
                         transition-all duration-200
                         ${optimisticVehicleIds.has(vehicle.id)
-                          ? "bg-green-500 text-white"
-                          : "bg-success hover:bg-success/90 text-success-foreground"
+                          ? "bg-red-500 hover:bg-red-600 text-white"
+                          : "bg-green-500 hover:bg-green-600 text-white"
                         }
                       `}
                       data-testid={`mark-loaded-${vehicle.id}`}
@@ -141,11 +142,10 @@ export default function VehicleTable({
                   ) : (
                     <Button
                       disabled
-                      variant="secondary"
-                      className="cursor-not-allowed"
+                      className="bg-red-500 text-white opacity-75 cursor-not-allowed"
                       data-testid={`waiting-${vehicle.id}`}
                     >
-                      Waiting for Receipt
+                      Loaded - Waiting
                     </Button>
                   )}
                 </TableCell>

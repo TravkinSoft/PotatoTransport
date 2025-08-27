@@ -98,7 +98,7 @@ export default function Observer() {
 
   // Filter and sort tickets for history
   let filteredTickets = allTickets;
-  if (vehicleFilter) {
+  if (vehicleFilter && vehicleFilter !== 'all') {
     filteredTickets = filteredTickets.filter(ticket => ticket.vehicleId === vehicleFilter);
   }
 
@@ -527,7 +527,7 @@ export default function Observer() {
               <SelectValue placeholder="All Vehicles" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="">All Vehicles</SelectItem>
+              <SelectItem value="all">All Vehicles</SelectItem>
               {vehicles.map((vehicle) => (
                 <SelectItem key={vehicle.id} value={vehicle.id}>
                   {vehicle.plate}
