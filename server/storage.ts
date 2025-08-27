@@ -220,24 +220,28 @@ export class DatabaseStorage implements IStorage {
     return ticket || undefined;
   }
 
-  async createLoadTicket(insertTicket: InsertLoadTicket): Promise<LoadTicket> {
+  async createLoadTicket(insertTicket: InsertLoadTicket & { createdBy: string }): Promise<LoadTicket> {
+    const now = new Date();
     const [ticket] = await db
       .insert(loadTickets)
       .values({
         ...insertTicket,
-        updatedAt: new Date(),
+        lastStateAt: now,
+        updatedAt: now,
       })
       .returning();
     return ticket;
   }
 
   async receiveLoadTicket(id: string): Promise<LoadTicket> {
+    const now = new Date();
     const [ticket] = await db
       .update(loadTickets)
       .set({
         status: 'received',
-        receivedAt: new Date(),
-        updatedAt: new Date(),
+        receivedAt: now,
+        lastStateAt: now,
+        updatedAt: now,
       })
       .where(eq(loadTickets.id, id))
       .returning();

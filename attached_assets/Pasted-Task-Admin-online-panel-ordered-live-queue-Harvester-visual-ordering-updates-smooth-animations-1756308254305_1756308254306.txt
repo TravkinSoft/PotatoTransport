@@ -1,0 +1,67 @@
+Task: Admin online panel + ordered live queue; Harvester visual/ordering updates + smooth animations.
+
+Admin Online Panel (/admin → Dashboard)
+- Show all vehicles in one compact list with counters on top:
+  * Totals: Idle (green), Loaded (red)
+  * Example header: "Idle: 7 | Loaded: 3"
+- Row states:
+  * Idle → green row
+  * Loaded → red row with "Loaded • HH:MM"
+- Ordering (strict, no random jumps):
+  * Primary: status (Idle first, then Loaded)
+  * Secondary within each status: time key
+      - Idle: sort by last_state_at DESC (recently changed → higher)
+      - Loaded: sort by loaded_at ASC (older loads higher → queue to unload)
+- Smooth reordering:
+  * Animate move (CSS transform/FLIP) 200–300ms when state changes or new data arrives.
+  * No hard disappearance/appearance; rows slide to new position.
+- Live updates:
+  * Use WebSocket "tickets" channel.
+  * On receive(load_tickets:status change), recompute order and animate.
+  * Throttle UI reshuffles to max 5/sec.
+- Compact UI:
+  * Row height ≤ 56px, font 14px, single line: [PLATE] [driver small] [status pill/time]
+  * No horizontal scroll; mobile/desktop responsive.
+
+Queue semantics (data model)
+- Track timestamps:
+  * loaded_at when status becomes loaded
+  * last_state_at updated on any status change
+- Sorting keys exposed by API for client-side ordering.
+- Server returns minimal payload: id, plate, driver, status, loaded_at, last_state_at.
+
+Harvester (/harvester) behavior
+- On "Load" click:
+  * Optimistic UI: immediately paint the button and row red and disable action.
+  * Move the row to the Loaded section (bottom part) and place it according to queue rule (loaded_at = now, sort ASC).
+  * Show small status pill: "Loaded • now".
+  * Confirm modal before action; debounce 500ms.
+- WebSocket confirms:
+  * On ACK, keep state; on error, rollback to green with toast.
+
+Weighbridge side-effect
+- On "Receive":
+  * Vehicle turns green on Harvester and Admin.
+  * Row animates up into Idle group (sorted by last_state_at DESC).
+  * No list flicker; animate move 200–300ms.
+
+Counters and filters
+- Recompute Idle/Loaded totals live.
+- Add quick filter chips: [All | Idle | Loaded] (Admin only), default = All.
+
+Animations (Admin + Harvester)
+- Use FLIP animation for reordering:
+  * Measure rects before/after, compute delta, animate transform back to 0.
+  * Duration 200–300ms, easing cubic-bezier(0.2, 0.6, 0.2, 1).
+- New rows: fade+slide-in from 8px offset.
+- Removed rows: slide-out + fade.
+- Debounce reshuffles (≤5/sec) to avoid jitter during burst updates.
+- Honor prefers-reduced-motion (reduce duration or disable).
+- Preserve focus on row/button after animation; no scroll-jumps.
+
+Acceptance
+- Admin sees Idle (top) and Loaded (bottom) with correct counters.
+- State changes reorder rows smoothly with visible animation.
+- Harvester click paints row red instantly and moves into Loaded queue with animation.
+- Weighbridge receive turns row green and animates it up into Idle group.
+- No blank states; updates via WebSocket; compact responsive layout; animations smooth and consistent.

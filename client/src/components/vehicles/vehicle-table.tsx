@@ -18,7 +18,8 @@ interface VehicleTableProps {
   onEdit?: (vehicle: Vehicle) => void;
   onDeactivate?: (vehicle: Vehicle) => void;
   onMarkLoaded?: (vehicleId: string) => void;
-  isLoading?: boolean;
+  loadingVehicleId?: string | null;
+  optimisticVehicleIds?: Set<string>;
 }
 
 export default function VehicleTable({ 
@@ -27,7 +28,8 @@ export default function VehicleTable({
   onEdit, 
   onDeactivate,
   onMarkLoaded,
-  isLoading 
+  loadingVehicleId,
+  optimisticVehicleIds = new Set()
 }: VehicleTableProps) {
   const getVehicleStatus = (vehicle: Vehicle | VehicleWithTickets) => {
     if ('loadTickets' in vehicle && vehicle.loadTickets.length > 0) {
@@ -123,11 +125,18 @@ export default function VehicleTable({
                   ) : status === 'IDLE' ? (
                     <Button
                       onClick={() => onMarkLoaded?.(vehicle.id)}
-                      disabled={isLoading}
-                      className="bg-success hover:bg-success/90 text-success-foreground"
+                      disabled={loadingVehicleId === vehicle.id || optimisticVehicleIds.has(vehicle.id)}
+                      className={`
+                        transition-all duration-200
+                        ${optimisticVehicleIds.has(vehicle.id)
+                          ? "bg-green-500 text-white"
+                          : "bg-success hover:bg-success/90 text-success-foreground"
+                        }
+                      `}
                       data-testid={`mark-loaded-${vehicle.id}`}
                     >
-                      {isLoading ? "Loading..." : "Mark as Loaded"}
+                      {loadingVehicleId === vehicle.id ? "Loading..." : 
+                       optimisticVehicleIds.has(vehicle.id) ? "Loaded ✓" : "Mark as Loaded"}
                     </Button>
                   ) : (
                     <Button

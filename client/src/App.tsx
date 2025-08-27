@@ -13,6 +13,7 @@ import Login from "./pages/login";
 import Harvester from "./pages/harvester";
 import Weighbridge from "./pages/weighbridge";
 import Observer from "./pages/observer";
+import Admin from "./pages/admin";
 import NotFound from "./pages/not-found";
 
 function Router() {
@@ -32,6 +33,11 @@ function Router() {
       <Route path="/observer">
         <ProtectedRoute allowedRoles={["OBSERVER"]}>
           <Observer />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/admin">
+        <ProtectedRoute allowedRoles={["OBSERVER"]}>
+          <Admin />
         </ProtectedRoute>
       </Route>
       <Route path="/">

@@ -32,6 +32,7 @@ export const loadTickets = pgTable("load_tickets", {
   status: ticketStatusEnum("status").default("loaded").notNull(),
   loadedAt: timestamp("loaded_at").defaultNow().notNull(),
   receivedAt: timestamp("received_at"),
+  lastStateAt: timestamp("last_state_at").defaultNow().notNull(),
   createdBy: varchar("created_by").notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -77,7 +78,7 @@ export const insertLoadTicketSchema = createInsertSchema(loadTickets).omit({
   status: true,
   loadedAt: true,
   receivedAt: true,
-  createdBy: true,
+  lastStateAt: true,
   updatedAt: true,
 });
 

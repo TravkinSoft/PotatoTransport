@@ -13,18 +13,20 @@ interface VehicleItemProps {
     vehicles: VehicleWithTickets[];
     onMarkLoaded: (vehicleId: string) => void;
     loadingVehicleId: string | null;
+    optimisticVehicleIds?: Set<string>;
     dense?: boolean;
   };
 }
 
 const VehicleItem = memo(({ index, style, data }: VehicleItemProps) => {
-  const { vehicles, onMarkLoaded, loadingVehicleId, dense } = data;
+  const { vehicles, onMarkLoaded, loadingVehicleId, optimisticVehicleIds = new Set(), dense } = data;
   const vehicle = vehicles[index];
   
   if (!vehicle) return null;
 
   const hasActiveTicket = vehicle.loadTickets.some(ticket => ticket.status === 'loaded');
   const isLoading = loadingVehicleId === vehicle.id;
+  const isOptimistic = optimisticVehicleIds.has(vehicle.id);
 
   const itemHeight = dense ? 44 : 80;
   const buttonSize = dense ? "sm" : "default";
@@ -59,9 +61,16 @@ const VehicleItem = memo(({ index, style, data }: VehicleItemProps) => {
         {!hasActiveTicket && (
           <Button 
             onClick={() => onMarkLoaded(vehicle.id)}
-            disabled={isLoading}
+            disabled={isLoading || isOptimistic}
             size={buttonSize}
-            className={dense ? "h-8 px-3 text-xs" : ""}
+            className={`
+              ${dense ? "h-8 px-3 text-xs" : ""}
+              transition-all duration-200
+              ${isOptimistic
+                ? "bg-green-500 text-white"
+                : ""
+              }
+            `}
             data-testid={`load-vehicle-${vehicle.id}`}
           >
             {isLoading ? (
@@ -69,6 +78,8 @@ const VehicleItem = memo(({ index, style, data }: VehicleItemProps) => {
                 <Loader2 className={`animate-spin ${dense ? 'h-3 w-3 mr-1' : 'h-4 w-4 mr-2'}`} />
                 Loading...
               </>
+            ) : isOptimistic ? (
+              "Loaded ✓"
             ) : (
               "Mark as Loaded"
             )}
@@ -85,6 +96,7 @@ interface VehicleListVirtualizedProps {
   vehicles: VehicleWithTickets[];
   onMarkLoaded: (vehicleId: string) => void;
   loadingVehicleId: string | null;
+  optimisticVehicleIds?: Set<string>;
   dense?: boolean;
   height?: number;
 }
@@ -92,7 +104,8 @@ interface VehicleListVirtualizedProps {
 export default function VehicleListVirtualized({ 
   vehicles, 
   onMarkLoaded, 
-  loadingVehicleId, 
+  loadingVehicleId,
+  optimisticVehicleIds = new Set(), 
   dense = false,
   height = 400 
 }: VehicleListVirtualizedProps) {
@@ -102,6 +115,7 @@ export default function VehicleListVirtualized({
     vehicles,
     onMarkLoaded,
     loadingVehicleId,
+    optimisticVehicleIds,
     dense
   };
 
@@ -117,6 +131,7 @@ export default function VehicleListVirtualized({
     <div className="border rounded-lg overflow-hidden">
       <List
         height={Math.min(height, vehicles.length * itemHeight)}
+        width="100%"
         itemCount={vehicles.length}
         itemSize={itemHeight}
         itemData={itemData}

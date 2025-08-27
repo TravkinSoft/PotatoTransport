@@ -14,6 +14,7 @@ export default function Harvester() {
   const isMobile = useIsMobile();
   const { toast } = useToast();
   const [loadingVehicleId, setLoadingVehicleId] = useState<string | null>(null);
+  const [optimisticVehicleIds, setOptimisticVehicleIds] = useState<Set<string>>(new Set());
 
   const { data: vehicles = [], isLoading } = useQuery<VehicleWithTickets[]>({
     queryKey: ["/api/vehicles"],
@@ -30,6 +31,7 @@ export default function Harvester() {
     },
     onMutate: async (vehicleId) => {
       setLoadingVehicleId(vehicleId);
+      setOptimisticVehicleIds(prev => new Set(prev).add(vehicleId));
       
       // Optimistic update
       await queryClient.cancelQueries({ queryKey: ["/api/vehicles"] });
@@ -56,14 +58,27 @@ export default function Harvester() {
       if (context?.previousVehicles) {
         queryClient.setQueryData(["/api/vehicles"], context.previousVehicles);
       }
+      setOptimisticVehicleIds(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(vehicleId);
+        return newSet;
+      });
       toast({
         title: "Error",
         description: error.message || "Failed to mark vehicle as loaded",
         variant: "destructive",
       });
     },
-    onSettled: () => {
+    onSettled: (data, error, vehicleId) => {
       setLoadingVehicleId(null);
+      // Clear optimistic state after a delay for smooth UX
+      setTimeout(() => {
+        setOptimisticVehicleIds(prev => {
+          const newSet = new Set(prev);
+          newSet.delete(vehicleId);
+          return newSet;
+        });
+      }, 500);
       queryClient.invalidateQueries({ queryKey: ["/api/vehicles"] });
     },
   });
@@ -113,6 +128,7 @@ export default function Harvester() {
                 vehicle={vehicle}
                 onMarkLoaded={handleMarkLoaded}
                 isLoading={loadingVehicleId === vehicle.id}
+                isOptimistic={optimisticVehicleIds.has(vehicle.id)}
               />
             ))}
           </div>
@@ -123,6 +139,7 @@ export default function Harvester() {
               vehicles={idleVehicles}
               onMarkLoaded={handleMarkLoaded}
               loadingVehicleId={loadingVehicleId}
+              optimisticVehicleIds={optimisticVehicleIds}
               height={600}
             />
           </div>
@@ -132,7 +149,8 @@ export default function Harvester() {
             <VehicleTable
               vehicles={idleVehicles}
               onMarkLoaded={handleMarkLoaded}
-              isLoading={loadingVehicleId !== null}
+              loadingVehicleId={loadingVehicleId}
+              optimisticVehicleIds={optimisticVehicleIds}
             />
           </div>
         )}
