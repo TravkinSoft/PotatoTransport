@@ -1,36 +1,31 @@
 import { useEffect } from "react";
-import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { Loader2 } from "lucide-react";
 
 export default function RootRedirect() {
   const { user, isLoading } = useAuth();
-  const [, setLocation] = useLocation();
-
+  
   useEffect(() => {
     if (!isLoading) {
       if (!user) {
-        setLocation("/login");
+        // Redirect to login using window.location to avoid wouter issues
+        window.location.href = "/login";
         return;
       }
 
       // Redirect authenticated users to their role page
-      const roleRoutes = {
+      const roleRoutes: { [key: string]: string } = {
         HARVESTER: "/harvester",
-        WEIGHBRIDGE: "/weighbridge",
+        WEIGHBRIDGE: "/weighbridge", 
         ADMIN: "/admin"
       };
-      setLocation(roleRoutes[user.role]);
+      
+      const targetRoute = roleRoutes[user.role];
+      if (targetRoute) {
+        window.location.href = targetRoute;
+      }
     }
-  }, [user, isLoading, setLocation]);
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin" />
-      </div>
-    );
-  }
+  }, [user, isLoading]);
 
   // Show loader while redirecting
   return (
