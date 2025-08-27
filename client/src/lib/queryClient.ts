@@ -1,4 +1,32 @@
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
+import { toast } from "@/hooks/use-toast";
+
+function getAuthHeaders(): HeadersInit {
+  const token = localStorage.getItem("auth_token");
+  const headers: HeadersInit = {
+    "Content-Type": "application/json"
+  };
+  
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  
+  return headers;
+}
+
+function handleUnauthorized() {
+  localStorage.removeItem("auth_token");
+  localStorage.removeItem("auth_user");
+  
+  toast({
+    title: "Session expired",
+    description: "Please log in again.",
+    variant: "destructive",
+  });
+  
+  // Redirect to login
+  window.location.href = "/login";
+}
 
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
@@ -14,10 +42,14 @@ export async function apiRequest(
 ): Promise<Response> {
   const res = await fetch(url, {
     method,
-    headers: data ? { "Content-Type": "application/json" } : {},
+    headers: getAuthHeaders(),
     body: data ? JSON.stringify(data) : undefined,
-    credentials: "include",
   });
+
+  if (res.status === 401) {
+    handleUnauthorized();
+    throw new Error("Authentication required");
+  }
 
   await throwIfResNotOk(res);
   return res;
@@ -30,11 +62,15 @@ export const getQueryFn: <T>(options: {
   ({ on401: unauthorizedBehavior }) =>
   async ({ queryKey }) => {
     const res = await fetch(queryKey.join("/") as string, {
-      credentials: "include",
+      headers: getAuthHeaders(),
     });
 
-    if (unauthorizedBehavior === "returnNull" && res.status === 401) {
-      return null;
+    if (res.status === 401) {
+      if (unauthorizedBehavior === "returnNull") {
+        return null;
+      }
+      handleUnauthorized();
+      throw new Error("Authentication required");
     }
 
     await throwIfResNotOk(res);
