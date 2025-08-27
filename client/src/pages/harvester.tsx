@@ -4,15 +4,18 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useWebSocket } from "@/hooks/use-websocket";
+import { useAuth } from "@/hooks/use-auth";
 import Header from "@/components/layout/header";
 import VehicleCard from "@/components/vehicles/vehicle-card";
 import VehicleTable from "@/components/vehicles/vehicle-table";
 import VehicleListVirtualized from "@/components/vehicles/vehicle-list-virtualized";
+import { useFlipAnimation, preserveFocus } from "@/hooks/use-flip-animation";
 import type { VehicleWithTickets } from "@shared/schema";
 
 export default function Harvester() {
   const isMobile = useIsMobile();
   const { toast } = useToast();
+  const { user } = useAuth();
   const [loadingVehicleId, setLoadingVehicleId] = useState<string | null>(null);
   const [optimisticVehicleIds, setOptimisticVehicleIds] = useState<Set<string>>(new Set());
 
@@ -26,24 +29,42 @@ export default function Harvester() {
 
   const loadTicketMutation = useMutation({
     mutationFn: async (vehicleId: string) => {
-      const response = await apiRequest("POST", "/api/load-tickets", { vehicleId });
+      const response = await apiRequest("POST", "/api/load-tickets", { 
+        vehicleId,
+        createdBy: user?.role || 'HARVESTER'
+      });
       return response.json();
     },
     onMutate: async (vehicleId) => {
       setLoadingVehicleId(vehicleId);
       setOptimisticVehicleIds(prev => new Set(prev).add(vehicleId));
       
-      // Optimistic update
+      // Preserve focus for smooth UX
+      const restoreFocus = preserveFocus();
+      
+      // Optimistic update - immediately move to loaded state
       await queryClient.cancelQueries({ queryKey: ["/api/vehicles"] });
       const previousVehicles = queryClient.getQueryData(["/api/vehicles"]);
       
       queryClient.setQueryData(["/api/vehicles"], (old: VehicleWithTickets[] = []) => 
         old.map(vehicle => 
           vehicle.id === vehicleId 
-            ? { ...vehicle, loadTickets: [{ vehicleId, status: 'loaded' as const, id: 'temp' } as any] }
+            ? { 
+                ...vehicle, 
+                loadTickets: [{ 
+                  vehicleId, 
+                  status: 'loaded' as const, 
+                  id: 'temp-' + vehicleId,
+                  loadedAt: new Date().toISOString(),
+                  lastStateAt: new Date().toISOString()
+                } as any] 
+              }
             : vehicle
         )
       );
+      
+      // Restore focus after DOM update
+      setTimeout(restoreFocus, 0);
       
       return { previousVehicles };
     },
@@ -93,6 +114,9 @@ export default function Harvester() {
       !vehicle.loadTickets.some(ticket => ticket.status === 'loaded')), 
     [vehicles]
   );
+
+  // FLIP animation for smooth reordering
+  const containerRef = useFlipAnimation<HTMLDivElement>([idleVehicles], 250);
 
   if (isLoading) {
     return (

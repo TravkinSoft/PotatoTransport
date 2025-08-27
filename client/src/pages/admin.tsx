@@ -79,7 +79,7 @@ export default function Admin() {
   }, [rows]);
 
   // FLIP animation for smooth reordering
-  const containerRef = useFlipAnimation([filteredRows], 250);
+  const containerRef = useFlipAnimation<HTMLDivElement>([filteredRows], 250);
 
   if (isLoading) {
     return (
@@ -101,16 +101,16 @@ export default function Admin() {
       <Header title="Admin Dashboard" />
       
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {/* Counters */}
-        <div className="mb-6 flex items-center justify-between">
-          <div className="text-lg font-semibold text-foreground">
+        {/* Counters - Compact */}
+        <div className="mb-4 flex items-center justify-between">
+          <div className="text-sm font-medium text-foreground">
             <span className="text-green-600">Idle: {counters.idle}</span>
-            <span className="mx-2">|</span>
+            <span className="mx-2 text-muted-foreground">|</span>
             <span className="text-red-600">Loaded: {counters.loaded}</span>
           </div>
           
-          {/* Filter Chips */}
-          <div className="flex gap-2">
+          {/* Filter Chips - Compact */}
+          <div className="flex gap-1">
             {([
               { key: "all", label: "All" },
               { key: "idle", label: "Idle" },
@@ -121,6 +121,7 @@ export default function Admin() {
                 size="sm"
                 variant={filter === key ? "default" : "outline"}
                 onClick={() => setFilter(key)}
+                className="h-8 px-3 text-xs"
                 data-testid={`filter-${key}`}
               >
                 {label}
@@ -129,36 +130,37 @@ export default function Admin() {
           </div>
         </div>
 
-        {/* Vehicle List */}
-        <div ref={containerRef} className="space-y-2">
+        {/* Vehicle List - Compact */}
+        <div ref={containerRef} className="space-y-1">
           {filteredRows.map((row) => (
             <div
               key={row.id}
               data-flip-id={row.id}
               className={`
-                flex items-center justify-between p-3 rounded-lg border
-                transition-colors duration-200
+                flex items-center justify-between px-3 py-2 rounded border
+                transition-all duration-200
                 ${row.status === "idle" 
                   ? "bg-green-50 border-green-200 dark:bg-green-950 dark:border-green-800" 
                   : "bg-red-50 border-red-200 dark:bg-red-950 dark:border-red-800"
                 }
               `}
-              style={{ height: "56px" }}
+              style={{ minHeight: "48px", maxHeight: "56px" }}
               data-testid={`vehicle-row-${row.id}`}
             >
               <div className="flex items-center min-w-0 flex-1">
-                <div className="font-medium text-foreground text-sm mr-4">
+                <div className="font-medium text-foreground text-sm mr-3 min-w-0">
                   {row.plate}
                 </div>
-                <div className="text-muted-foreground text-sm truncate">
+                <div className="text-muted-foreground text-xs truncate">
                   {row.driverName}
                 </div>
               </div>
               
-              <div className="flex items-center gap-3">
+              <div className="flex items-center">
                 <Badge
                   variant={row.status === "idle" ? "secondary" : "destructive"}
                   className={`
+                    text-xs px-2 py-1
                     ${row.status === "idle" 
                       ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100" 
                       : "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-100"
@@ -176,8 +178,8 @@ export default function Admin() {
         </div>
 
         {filteredRows.length === 0 && !isLoading && (
-          <div className="text-center py-12" data-testid="no-vehicles-message">
-            <p className="text-muted-foreground">
+          <div className="text-center py-8" data-testid="no-vehicles-message">
+            <p className="text-muted-foreground text-sm">
               {filter === "all" ? "No vehicles found" : `No ${filter} vehicles found`}
             </p>
           </div>

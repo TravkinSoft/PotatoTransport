@@ -1,0 +1,40 @@
+Single task batch. Fix 400 error on Harvester + deliver Admin online panel + animations. No “Later”.
+
+A) Bug — 400 on Harvester “Mark as Loaded”
+Symptom: 400 {"path":["createdBy"],"message":"Required"}.
+Fix:
+1) Client: POST /api/load-tickets must send payload:
+   { vehicle_id, createdBy: { role:"HARVESTER", pin:"1111" } } or createdBy:"harvester-1111".
+   Use current user from auth. Never undefined.
+2) Server: Zod/schema must require createdBy (string or object) and persist it.
+3) Test: click “Mark as Loaded” → 200, row updates.
+
+B) Admin Online Panel (/admin → Dashboard)
+- One compact list of all vehicles + counters on top: “Idle: N | Loaded: M”.
+- Row states:
+  * Idle → green row
+  * Loaded → red row with “Loaded • HH:MM”
+- Ordering (strict):
+  * Group by status: Idle first, then Loaded
+  * Idle: sort by last_state_at DESC
+  * Loaded: sort by loaded_at ASC (older loads higher → unload queue)
+- Live updates via WebSocket “tickets”. No polling.
+- Compact layout: row ≤56px, button 32–36px, font 14px. No horizontal scroll.
+
+C) Smooth animations (Admin + Harvester)
+- Use FLIP for reordering; CSS transform translate3d + opacity.
+- Duration 200–300ms, easing cubic-bezier(0.2,0.6,0.2,1).
+- New items: fade+slide-in 8px; removed: slide-out+fade.
+- Debounce reshuffles ≤5/sec; honor prefers-reduced-motion.
+- Preserve focus; no scroll jumps.
+- Harvester: after confirm, row and button become red immediately (optimistic) and move into Loaded group with FLIP. On server error rollback.
+
+D) Acceptance — provide screenshots/video + console clean
+1) Harvester: “Mark as Loaded” returns 200, row turns red instantly and moves down to Loaded queue; on Receive it goes green back at Harvester.
+2) Admin: shows counters and a single live list; Idle on top, Loaded at bottom; rows smoothly animate to new positions on load/receive.
+3) Real-time: actions reflect on all screens without reload.
+4) No blank screens; no 4xx except intended 403 for wrong role.
+
+Constraints
+- Keep existing 4 roles and PINs (Admin 0000, Observer 9999, Harvester 1111, Weighbridge 2222).
+- Don’t move anything to “Later”. Stop after delivering and demonstrating the above.
