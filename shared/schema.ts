@@ -77,6 +77,7 @@ export const insertLoadTicketSchema = createInsertSchema(loadTickets).omit({
   status: true,
   loadedAt: true,
   receivedAt: true,
+  createdBy: true,
   updatedAt: true,
 });
 
