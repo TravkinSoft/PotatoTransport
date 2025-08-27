@@ -14,6 +14,7 @@ import Harvester from "./pages/harvester";
 import Weighbridge from "./pages/weighbridge";
 import Observer from "./pages/observer";
 import NotFound from "./pages/not-found";
+import RootRedirect from "./components/auth/root-redirect";
 
 function Router() {
   return (
@@ -34,11 +35,7 @@ function Router() {
           <Observer />
         </ProtectedRoute>
       </Route>
-      <Route path="/">
-        <ProtectedRoute allowedRoles={["HARVESTER", "WEIGHBRIDGE", "ADMIN"]}>
-          <div />
-        </ProtectedRoute>
-      </Route>
+      <Route path="/" component={RootRedirect} />
       <Route component={NotFound} />
     </Switch>
   );

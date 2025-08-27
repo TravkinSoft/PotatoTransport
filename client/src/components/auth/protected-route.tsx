@@ -10,7 +10,7 @@ interface ProtectedRouteProps {
 
 export default function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) {
   const { user, isLoading } = useAuth();
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
 
   useEffect(() => {
     if (!isLoading) {
@@ -30,15 +30,6 @@ export default function ProtectedRoute({ children, allowedRoles }: ProtectedRout
         return;
       }
 
-      // If user is on root path, redirect to their role page
-      if (window.location.pathname === "/") {
-        const roleRoutes = {
-          HARVESTER: "/harvester",
-          WEIGHBRIDGE: "/weighbridge",
-          ADMIN: "/admin"
-        };
-        setLocation(roleRoutes[user.role]);
-      }
     }
   }, [user, isLoading, allowedRoles, setLocation]);
 
